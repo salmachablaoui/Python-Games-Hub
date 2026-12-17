@@ -1,3 +1,4 @@
+
 """Load and summarize the local player's game history with Pandas and NumPy."""
 
 from pathlib import Path
@@ -56,17 +57,23 @@ class DataAnalyzer:
         for column in NUMERIC_COLUMNS[1:]:
             if column not in frame.columns:
                 frame[column] = np.nan
+
         frame["score"] = pd.to_numeric(frame["score"], errors="coerce")
+
         for column in NUMERIC_COLUMNS[1:]:
             frame[column] = pd.to_numeric(frame[column], errors="coerce")
+
         frame["played_at"] = pd.to_datetime(frame["played_at"], errors="coerce")
+
         for column in ("game_id", "player_name", "game", "result"):
             frame[column] = frame[column].fillna("").astype(str).str.strip()
 
         frame = frame.dropna(subset=["score"])
         frame = frame[(frame["game"] != "") & (frame["result"] != "")]
+
         if self.player_name is not None:
             frame = frame[frame["player_name"] == self.player_name]
+
         self._data = frame.sort_values("played_at", na_position="last").reset_index(drop=True)
         return self._data.copy()
 
@@ -82,6 +89,7 @@ class DataAnalyzer:
         data = self.data
         scores = data["score"].to_numpy(dtype=float) if not data.empty else np.array([], dtype=float)
         results = data["result"].str.lower() if not data.empty else pd.Series(dtype=str)
+
         return {
             "total_games": int(len(data)),
             "total_score": int(scores.sum()) if scores.size else 0,
@@ -98,32 +106,43 @@ class DataAnalyzer:
     def statistics_by_game(self):
         """Return game counts and score indicators grouped by game name."""
         data = self.data
-        columns = ["game", "games_played", "total_score", "average_score",
-                   "best_score", "minimum_score", "score_std"]
+        columns = [
+            "game", "games_played", "total_score", "average_score",
+            "best_score", "minimum_score", "score_std"
+        ]
+
         if data.empty:
             return pd.DataFrame(columns=columns)
+
         grouped = data.groupby("game")["score"].agg(
-            games_played="count", total_score="sum", average_score="mean",
-            best_score="max", minimum_score="min", score_std="std"
+            games_played="count",
+            total_score="sum",
+            average_score="mean",
+            best_score="max",
+            minimum_score="min",
+            score_std="std"
         ).reset_index()
+
         grouped["score_std"] = grouped["score_std"].fillna(0.0)
+
         return grouped[columns].sort_values("game").reset_index(drop=True)
 
     def participation_by_game(self):
         """Return number of sessions per game."""
         data = self.data
+
         if data.empty:
             return pd.Series(dtype="int64", name="games_played")
-        return data.groupby("game").size().sort_values(ascending=False).rename("games_played")
+
+        return data.groupby("game").size().sort_values(
+            ascending=False
+        ).rename("games_played")
 
     def results_distribution(self):
         """Count recorded outcomes, retaining Snake's game_over as its own class."""
         data = self.data
+
         if data.empty:
             return pd.Series(dtype="int64", name="games")
-        return data["result"].str.lower().value_counts().sort_index().rename("games")
 
-    def score_progression(self):
-        """Return dated scores in chronological order, excluding invalid dates."""
-        data = self.data
-        return data.dropna(subset=["played_at"])[["played_at", "game", "score"]].copy()
+        return data["result"].str.lower().value_counts().sort_index().rename("games")
